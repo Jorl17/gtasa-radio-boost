@@ -1,43 +1,47 @@
 # Radio Boost
 
-Makes the radio louder than the maximum of the game, without distortion.
+Makes the car radio louder than the maximum of the game, without distortion. Press + and - while the radio is on to change it. The effects and voices of the game stay as they are.
 
-An add-on for GTA San Andreas. It is part of [my custom GTA San Andreas mod set](https://github.com/Jorl17/gtasa-mods), the way in which I play the game. That repository lists all the parts.
+This is one part of [my custom GTA San Andreas mod set](https://github.com/Jorl17/gtasa-mods), the way in which I play the game.
 
 ## What you need
 
-- GTA San Andreas **1.0 US** (`gta_sa.exe`). Other versions have other addresses, and Steam and Rockstar copies must be downgraded first.
+- GTA San Andreas **1.0 US** (`gta_sa.exe`). If you have the Steam or the Rockstar version, downgrade it to 1.0 US first.
 - [Mod Loader](https://github.com/thelink2012/modloader) and an [ASI loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader).
+- [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), to build the add-on. There is no finished file to download yet.
 
 ## Install
 
 1. Install everything under "What you need".
-2. Build the add-on, see "Build". There are no ready builds here yet.
-3. Close the game and put the `.asi` file and the `.ini` file into a new folder in `modloader`, for example `modloader/Radio Boost/`.
-4. Start the game. The `.log` file next to the add-on says whether it works. To remove the add-on, delete the files again.
+2. Download this repository and build the add-on, see [Build and tests](#build-and-tests). You get the file `AppRecipes.RadioBoost.asi`.
+3. Close the game. Make a new folder in `modloader`, for example `modloader/Radio Boost`, and copy `AppRecipes.RadioBoost.asi` and `AppRecipes.RadioBoost.ini` into it.
+4. Start the game. Then open `AppRecipes.RadioBoost.log`, which is in the same folder. The line `On, with a boost of 8.0 dB.` means that the add-on works.
 
-I install my own setup with [App Recipes](https://github.com/Jorl17/app-recipes), my personal tool that puts a whole modded game together from a recipe. You do not need it for this add-on.
+To remove the add-on, delete that folder.
+
+I normally install my whole game with [App Recipes](https://github.com/Jorl17/app-recipes), my personal installer. You do not need it here.
+
+## Settings
+
+The settings are in `AppRecipes.RadioBoost.ini`:
+
+- `BoostDb`: how much louder the radio is, from 0 to 20 dB. 6 dB is twice the signal, and 10 dB sounds about twice as loud. The normal value is 8.
+- `LouderKey` and `QuieterKey`: Windows virtual-key codes, normally 187 (+) and 189 (-). Each press changes the boost by 2 dB, shows it on the screen and saves it. 0 turns a key off.
+- `Enabled`: 0 turns the add-on off.
 
 ## How it works
 
-AppRecipes.RadioBoost.asi: makes the radio of GTA San Andreas 1.0 US louder than the game's own maximum.
+**The first 4 dB.** Even with the radio slider at its maximum, the game plays the radio 4 dB below full volume. We raise the volume in `CAERadioTrackManager::UpdateRadioVolumes`, where the game sets it in every frame. You hear this at once, and the sound itself is not changed. The radio still becomes quieter for dialogue and in cutscenes.
 
-The game plays the radio 4 dB below full volume even with the radio slider at its maximum. We use those 4 dB
-first, by raising the volume in CAERadioTrackManager::UpdateRadioVolumes, where the game sets it every frame. That
-changes no samples and is heard at once. The game still lowers the radio for dialogue and cutscenes as before.
+**More than 4 dB.** Above that, we amplify the music and pass it through a limiter, which looks about 5 ms ahead and turns loud parts down smoothly, so they do not distort. The game decodes about two seconds of music at a time into a buffer of about four seconds, so you hear a change of this part after a short delay.
 
-For any boost above that, we amplify the decoded samples and pass them through a look-ahead limiter, so loud parts
-are turned down smoothly instead of clipping. The game decodes about two seconds at a time into a buffer of about
-four seconds, so a change of this part is heard with that delay.
+Ambience, the beats of the contests and the sound of cutscenes use the same channel. We recognise them by their track numbers and leave them alone.
 
-The same stream channel also plays ambience, beats and cutscene audio. We tell them apart by their track number and
-leave them alone.
+### Addresses in gta_sa.exe 1.0 US
 
-## Addresses
+We read, call or change these addresses:
 
-What we read, call or change in `gta_sa.exe` 1.0 US, with the names from the source:
-
-| Address | Name | |
+| Address | Name in the source | What it is |
 |---|---|---|
 | `0x4D8870` | `SET_CHANNEL_VOLUME` | CAEAudioHardware::SetChannelVolume(int16, uint16, float, uint8), thiscall |
 | `0x4EA258` | `RADIO_VOLUME_CALL` | its call in CAERadioTrackManager::UpdateRadioVolumes, every frame |
@@ -47,14 +51,19 @@ What we read, call or change in `gta_sa.exe` 1.0 US, with the names from the sou
 | `0x588BE0` | `SET_HELP_MESSAGE` | CHud::SetHelpMessage(const char *, bool, bool, bool), cdecl |
 | `0xC8D4C0` | `GAME_STATE` | gGameState |
 
-## Settings
+## Build and tests
 
-`AppRecipes.RadioBoost.ini` has the settings, each with an explanation.
+Put the `bin` folder of llvm-mingw in `PATH` and run this in a shell such as Git Bash:
 
-## Build
+    sh build.sh
 
-`sh build.sh`, with the `bin` folder of [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) (i686) in `PATH`.
+`build.sh` builds only the add-on.
+
+The test loads the add-on and runs the radio code of your own `gta_sa.exe` with 13 songs from your own radio files. It does not start the game. It needs the folder of the game with its audio files and `vorbisHooked.dll`, and writes the songs before and after as `.wav` files:
+
+    i686-w64-mingw32-clang -O1 -static -o test_radio_boost.exe test/test_radio_boost.c
+    test_radio_boost.exe <game folder> <full path of AppRecipes.RadioBoost.asi> <output folder>
 
 ## Licence
 
-GNU General Public License, version 3, see [LICENSE](LICENSE). GTA San Andreas belongs to Rockstar Games, and the other mods to their authors. This project has no connection to them.
+GNU General Public License, version 3, see [LICENSE](LICENSE). GTA San Andreas belongs to Rockstar Games, and the other mods belong to their authors. This project has no connection to them.
