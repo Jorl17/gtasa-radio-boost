@@ -59,7 +59,7 @@ Put the `bin` folder of [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) in 
 
 `build.sh` builds only the add-on.
 
-The test loads the add-on and runs the radio code of your own `gta_sa.exe` with 13 songs from your own radio files. It does not start the game. It needs the folder of the game with its audio files and `vorbisHooked.dll`, and writes the songs before and after as `.wav` files:
+The test loads the add-on and runs the radio code of your own `gta_sa.exe` with 13 songs from your own radio files. It does not start the game. It needs the folder of the game with the audio files and `vorbisHooked.dll`, and writes the songs before and after as `.wav` files:
 
     i686-w64-mingw32-clang -O1 -static -o test_radio_boost.exe test/test_radio_boost.c
     test_radio_boost.exe <game folder> <full path of AppRecipes.RadioBoost.asi> <output folder>
